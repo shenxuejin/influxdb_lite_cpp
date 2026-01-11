@@ -1,0 +1,84 @@
+# clang-format 配置文件 for influxdb-lite-cpp
+#
+# 基于 LLVM 风格，适配 C++20 项目
+
+# 基础设置
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20
+
+# 缩进和空格
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 8
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+BinPackArguments: false
+BinPackParameters: false
+
+# 大括号风格
+BraceWrapping:
+  AfterClass: true
+  AfterControlStatement: MultiLine
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
+
+# 指针和引用对齐
+DerivePointerAlignment: false
+PointerAlignment: Right
+
+# C++20 特性设置
+SpacesInCStyleCastParentheses: false
+SpaceAfterTemplateKeyword: true
+SpaceBeforeConceptSequences: true
+
+# 空格设置
+SpaceBeforeParens: ControlStatements
+SpaceAfterCStyleCast: false
+SpaceAfterNotOperator: false
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+
+# 行长度
+ColumnLimit: 120
+
+# 头文件保护
+IncludeCategories:
+  - Regex: '^".*"'
+    Priority: 1
+  - Regex: '^<.*>'
+    Priority: 2
+  - Regex: '<(influxdb-lite|catch2|cxx|cxx.*)/.*>'
+    Priority: 3
+
+# 排序包含文件
+SortIncludes: true
+
+# 访问修饰符缩进
+AccessModifierOffset: -4
+
+# 构造函数初始化列表
+ConstructorInitializerIndentWidth: 4
+ConstructorInitializerAllOnOneLineOrOnePerLine: true
+
+# 注释设置
+CommentPragmas: '^TODO|^FIXME|^NOTE'
+ReflowComments: true
+
+# 宏定义
+MacroBlockBegin: ''
+MacroBlockEnd: ''
+
+# 命名空间处理
+FixNamespaceComments: true
+NamespaceIndentation: All

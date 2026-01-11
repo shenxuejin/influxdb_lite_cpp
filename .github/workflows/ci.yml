@@ -1,0 +1,345 @@
+# GitHub Actions CI Workflow for influxdb-lite-cpp
+#
+# T020: 添加编译测试到 CI
+
+name: CI
+
+on:
+  push:
+    branches: [main, master, "**"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "examples/**"
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  # Rust configuration
+  RUST_VERSION: stable
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  # ===========================================
+  # T020: 编译测试 - Linux (GCC/Clang)
+  # ===========================================
+  build-linux:
+    name: Build & Test (Linux ${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        include:
+          - compiler: gcc
+            cc: gcc
+            cxx: g++
+          - compiler: clang
+            cc: clang
+            cxx: clang++
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Install CMake
+        uses: actions/checkout@v4
+        with:
+          source: actions/checkout
+          repository: actions/checkout
+          ref: v4
+        # CMake is pre-installed on ubuntu-latest
+
+      - name: Configure CMake
+        run: |
+          mkdir -p build
+          cd build
+          cmake .. \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+            -DINFLUXDB_LITE_BUILD_TESTS=ON
+
+      - name: Build
+        run: |
+          cd build
+          cmake --build . --parallel $(nproc)
+
+      - name: Run Tests
+        run: |
+          cd build
+          ctest --output-on-failure -j$(nproc)
+
+  # ===========================================
+  # T020: 编译测试 - macOS (Xcode)
+  # ===========================================
+  build-macos:
+    name: Build & Test (macOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Configure CMake
+        run: |
+          mkdir -p build
+          cd build
+          cmake .. \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DINFLUXDB_LITE_BUILD_TESTS=ON
+
+      - name: Build
+        run: |
+          cd build
+          cmake --build . --parallel $(sysctl -n hw.ncpu)
+
+      - name: Run Tests
+        run: |
+          cd build
+          ctest --output-on-failure -j$(sysctl -n hw.ncpu)
+
+  # ===========================================
+  # T020: 编译测试 - Windows (MSVC)
+  # ===========================================
+  build-windows:
+    name: Build & Test (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          mkdir build
+          cd build
+          cmake .. -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DINFLUXDB_LITE_BUILD_TESTS=ON
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cd build
+          cmake --build . --config Release --parallel
+
+      - name: Run Tests
+        shell: pwsh
+        run: |
+          cd build
+          ctest -C Release --output-on-failure
+
+  # ===========================================
+  # T020: 代码质量检查 (clang-tidy)
+  # ===========================================
+  code-quality:
+    name: Code Quality (clang-tidy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+
+      - name: Install clang-tidy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy
+
+      - name: Configure CMake
+        run: |
+          mkdir -p build
+          cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release
+
+      - name: Run clang-tidy
+        run: |
+          cd build
+          clang-tidy --config=.clang-tidy ../src/*.cpp 2>&1 || true
+
+  # ===========================================
+  # T020: 地址 sanitizer 检查
+  # ===========================================
+  sanitizer:
+    name: Address Sanitizer (Linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Configure with ASan
+        run: |
+          mkdir -p build_asan
+          cd build_asan
+          cmake .. \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DINFLUXDB_LITE_BUILD_TESTS=ON \
+            -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
+
+      - name: Build with ASan
+        run: |
+          cd build_asan
+          cmake --build . --parallel $(nproc)
+
+      - name: Run Tests with ASan
+        run: |
+          cd build_asan
+          ctest --output-on-failure -j$(nproc)
+
+  # ===========================================
+  # T020: FFI 性能基准测试
+  # ===========================================
+  benchmark:
+    name: FFI Benchmark
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Configure CMake
+        run: |
+          mkdir -p build
+          cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DINFLUXDB_LITE_BUILD_TESTS=ON
+
+      - name: Build Benchmark
+        run: |
+          cd build
+          cmake --build . --target tests_benchmark_ffi_overhead --parallel $(nproc)
+
+      - name: Run Benchmark
+        run: |
+          cd build
+          ./tests/tests_benchmark_ffi_overhead
+
+  # ===========================================
+  # T095-T097: 代码覆盖率收集
+  # ===========================================
+  coverage:
+    name: Code Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          profile: minimal
+          override: true
+
+      - name: Install coverage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lcov genhtml
+
+      - name: Configure with Coverage
+        run: |
+          mkdir -p build_cov
+          cd build_cov
+          cmake .. \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DINFLUXDB_LITE_BUILD_TESTS=ON \
+            -DINFLUXDB_LITE_ENABLE_COVERAGE=ON
+
+      - name: Build with Coverage
+        run: |
+          cd build_cov
+          cmake --build . --parallel $(nproc)
+
+      - name: Run Tests with Coverage
+        run: |
+          cd build_cov
+          ctest --output-on-failure -j$(nproc)
+
+      - name: Collect Coverage
+        run: |
+          # 生成覆盖率报告
+          cd build_cov
+          lcov --capture --directory . --output-file coverage.info \
+            --exclude '*/_deps/*' \
+            --exclude '*/build/*' \
+            --exclude '*/tests/*'
+
+          # 生成 HTML 报告
+          genhtml coverage.info --output-directory coverage_report
+
+      - name: Upload Coverage Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: build_cov/coverage_report
+
+      - name: Check Coverage Threshold
+        run: |
+          # 检查总体覆盖率
+          TOTAL=$(lcov --summary coverage.info 2>&1 | grep "lines......:" | awk '{print $2}' | tr -d '%')
+          echo "Total coverage: ${TOTAL}%"
+
+          # 要求覆盖率 >= 70%
+          if (( $(echo "$TOTAL >= 70" | bc -l) )); then
+            echo "Coverage threshold met (>= 70%)"
+          else
+            echo "Coverage threshold NOT met (current: ${TOTAL}%, required: 70%)"
+            exit 1
+          fi
+
+      - name: Report Coverage
+        run: |
+          echo "## 代码覆盖率报告" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 覆盖率统计" >> $GITHUB_STEP_SUMMARY
+          lcov --summary coverage.info 2>&1 | tee coverage_summary.txt
+          cat coverage_summary.txt >> $GITHUB_STEP_SUMMARY

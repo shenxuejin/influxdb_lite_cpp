@@ -1,0 +1,74 @@
+# clang-tidy 配置 for influxdb-lite-cpp
+#
+# 运行方式:
+#   clang-tidy --config=.clang-tidy src/*.cpp
+#   或者在 CMake 中启用:
+#   cmake -DINFLUXDB_LITE_CLANG_TIDY=ON ..
+
+# 基础检查
+Checks: >
+  # 核心错误检查
+  bugprone-*,
+  performance-*,
+  portability-*,
+  cert-*,
+
+  # 代码风格检查
+  google-*,
+  modernize-*,
+  readability-*,
+
+  # C++20 特定检查
+  cppcoreguidelines-*,
+
+  # 避免过度检查
+  -bugprone-easily-swappable-parameters,
+  -readability-magic-numbers,
+  -readability-identifier-length,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+
+# C++20 支持
+Language: Cpp
+
+# 标准库版本
+Standard: c++20
+
+# 警告视为错误（可按需调整）
+WarningsAsErrors: '*'
+
+# 输出格式
+FormatStyle: none
+
+# 检查哪些文件
+HeaderFilterRegex: 'influxdb-lite/.*\.hpp$'
+
+# 排除测试文件和第三方依赖
+CheckOptions:
+  # C++20 concepts 检查
+  - key: modernize-use-concept.DisableFixits
+    value: 0
+  # 模板参数命名
+  - key: readability-template-doc.ShortTemplateParameter
+    value: ""
+
+# 特定文件的排除规则
+AuxiliaryConfigurations:
+  - Checks: >
+      -*,
+      # 为测试文件启用较宽松的检查
+      bugprone-*,
+      performance-*,
+      cert-*
+  HeaderFilterRegex: 'tests/.*\.cpp$'
+  WarningsAsErrors: ''
+
+  - Checks: >
+      -*,
+      # 为 examples 启用适中检查
+      bugprone-*,
+      performance-*,
+      readability-*,
+      google-*,
+      modernize-*
+  HeaderFilterRegex: 'examples/.*\.cpp$'

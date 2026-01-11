@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=@CMAKE_INSTALL_EXEC_PREFIX@
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
+
+Name: influxdb-lite-cpp
+Description: Lightweight InfluxDB client library for C++ with Rust FFI bridge
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -linfluxdb-lite
+Cflags: -I${includedir}

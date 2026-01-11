@@ -1,0 +1,3 @@
+[submodule "rust-bridge/influxdb-lite"]
+	path = rust-bridge/influxdb-lite
+	url = https://github.com/shenxuejin/influxdb_lite.git

@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/influxdb-lite-targets.cmake")
+
+check_required_components(influxdb-lite)
+
+# 提供兼容的 find_package 入口
+# 使用者需要链接 Rust 静态库或动态库
